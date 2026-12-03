@@ -39,6 +39,18 @@
   <body>
     <div id="root"></div>
     <script>
+      // Мгновенно снимаем белый системный лоадер Telegram WebView на 0-й миллисекунде (до загрузки бандлов)
+      (function () {
+        try {
+          if (window.TelegramWebviewProxy && typeof window.TelegramWebviewProxy.postEvent === 'function') {
+            window.TelegramWebviewProxy.postEvent('web_app_ready', '{}');
+            window.TelegramWebviewProxy.postEvent('web_app_expand', '{}');
+          } else if (window.external && typeof window.external.notify === 'function') {
+            window.external.notify(JSON.stringify({ eventType: 'web_app_ready', eventData: {} }));
+            window.external.notify(JSON.stringify({ eventType: 'web_app_expand', eventData: {} }));
+          }
+        } catch (e) {}
+      })();
       // Страховка от «белого/чёрного экрана»: если за 6 с игра не отрисовалась — показываем ошибку и кнопку сброса
       (function () {
         var errs = [];

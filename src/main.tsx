@@ -23,14 +23,23 @@ function loadTelegramScript(): Promise<void> {
       resolve();
       return;
     }
+    // Локальная копия SDK с нашего же домена (0 обращений к telegram.org, который блокируется ТСПУ на мобильных сетях!)
     const sc = document.createElement('script');
-    sc.src = 'https://telegram.org/js/telegram-web-app.js';
+    sc.src = './telegram-web-app.js';
     sc.async = true;
-    const finish = () => resolve();
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
     sc.onload = finish;
-    sc.onerror = finish;
+    sc.onerror = () => {
+      sc.remove();
+      finish();
+    };
     document.head.appendChild(sc);
-    window.setTimeout(finish, 2500);
+    window.setTimeout(finish, 800);
   });
 }
 
@@ -91,10 +100,14 @@ if ('serviceWorker' in navigator) {
     const hadPrevController = Boolean(navigator.serviceWorker.controller);
     let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (hadPrevController && !refreshing && !sessionStorage.getItem('kreslo_sw_reloaded_v55')) {
-        refreshing = true;
-        sessionStorage.setItem('kreslo_sw_reloaded_v55', '1');
-        window.location.reload();
+      try {
+        if (hadPrevController && !refreshing && !sessionStorage.getItem('kreslo_sw_reloaded_v56')) {
+          refreshing = true;
+          sessionStorage.setItem('kreslo_sw_reloaded_v56', '1');
+          window.location.reload();
+        }
+      } catch {
+        // ignore in restricted webviews
       }
     });
     window.addEventListener('load', () => {

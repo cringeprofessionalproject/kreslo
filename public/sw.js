@@ -1,7 +1,8 @@
-const CACHE_NAME = 'heuristics-kreslo-sim-v55';
+const CACHE_NAME = 'heuristics-kreslo-sim-v56';
 const PRECACHE = [
   './',
   './index.html',
+  './telegram-web-app.js',
   './manifest.webmanifest',
   './assets/fonts/fonts.css',
   './icon-180.png',
