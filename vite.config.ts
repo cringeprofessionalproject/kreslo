@@ -1,9 +1,30 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+
+/**
+ * Делает основной CSS-файл неблокирующим для первого кадра WebKit/Telegram WebView,
+ * чтобы встроенный в index.html экран загрузки «КРЕСЛО» со шкалой прогресса отрисовался за ~80 мс
+ * вместо белого экрана ожидания скачивания 144 КБ стилей.
+ */
+function nonBlockingBootCssPlugin(): Plugin {
+  return {
+    name: 'kreslo-non-blocking-boot-css',
+    enforce: 'post',
+    transformIndexHtml(html) {
+      return html.replace(
+        /<link rel="stylesheet" crossorigin href="(\.\/assets\/[^"]+\.css)">/g,
+        (_full, href: string) =>
+          `<link rel="preload" as="style" crossorigin href="${href}">` +
+          `<link rel="stylesheet" id="kreslo-main-css" media="print" onload="this.media='all';window.__kresloCssDone=true;window.__kresloOnCss&&window.__kresloOnCss()" crossorigin href="${href}">` +
+          `<noscript><link rel="stylesheet" crossorigin href="${href}"></noscript>`
+      );
+    },
+  };
+}
 
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), nonBlockingBootCssPlugin()],
   build: {
     outDir: 'dist',
     assetsInlineLimit: 4096,
@@ -11,6 +32,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/react')) return 'vendor-react';
+          if (id.includes('node_modules/mediabunny')) return 'vendor-mediabunny';
           if (id.includes('/src/game/packs/')) return 'game-packs';
           if (id.includes('/src/game/proInsights')) return 'game-insights';
         },

@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   buildMixedRecordingStream,
   initSound,
@@ -82,7 +91,6 @@ import type {
   TelemetryStats,
 } from './types';
 import { EditorialCardPortrait } from './ui/CharacterArt';
-import { DecisionMiniGameModal } from './ui/DecisionMiniGames';
 import {
   type CardLiveMotionState,
   InteractiveFaceStageLayer,
@@ -99,28 +107,58 @@ import {
   IconVolume,
   PillarSvgIcon,
 } from './ui/Icons';
-import {
-  type BeforeInstallPromptEvent,
-  InstallHomeScreenModal,
-  VaultAndB2bModal,
-} from './ui/InstallAndB2bModals';
-import {
-  BlockIntermissionModal,
-  EndingModal,
-  GachaContinueModal,
-  MetricInfoModal,
-  MuseumModal,
-} from './ui/Modals';
-import { DuelExperienceModal } from './ui/DuelExperienceModal';
+import type { BeforeInstallPromptEvent } from './ui/InstallAndB2bModals';
 import { SceneBackdrop } from './ui/SceneBackdrop';
-import { ShortsCombainModal } from './ui/ShortsCombainModal';
-import { ProInsightModal } from './ui/PaywallAndSponsorModal';
-import { CameraLocalNoticeModal, PrivacyZeroPiiModal } from './ui/PrivacyAndCameraNoticeModal';
-import {
-  ActiveSkillCheckRunner,
-  HubSkillChecksTab,
-  OwnerCheckTrackerModal,
-} from './ui/SkillCheckExperience';
+
+// Ленивая подгрузка тяжёлых экранов и видеоредактора (не блокируют холодный старт в Telegram Mini App)
+const ShortsCombainModal = lazy(() =>
+  import('./ui/ShortsCombainModal').then((m) => ({ default: m.ShortsCombainModal }))
+);
+const DuelExperienceModal = lazy(() =>
+  import('./ui/DuelExperienceModal').then((m) => ({ default: m.DuelExperienceModal }))
+);
+const DecisionMiniGameModal = lazy(() =>
+  import('./ui/DecisionMiniGames').then((m) => ({ default: m.DecisionMiniGameModal }))
+);
+const InstallHomeScreenModal = lazy(() =>
+  import('./ui/InstallAndB2bModals').then((m) => ({ default: m.InstallHomeScreenModal }))
+);
+const VaultAndB2bModal = lazy(() =>
+  import('./ui/InstallAndB2bModals').then((m) => ({ default: m.VaultAndB2bModal }))
+);
+const BlockIntermissionModal = lazy(() =>
+  import('./ui/Modals').then((m) => ({ default: m.BlockIntermissionModal }))
+);
+const EndingModal = lazy(() =>
+  import('./ui/Modals').then((m) => ({ default: m.EndingModal }))
+);
+const GachaContinueModal = lazy(() =>
+  import('./ui/Modals').then((m) => ({ default: m.GachaContinueModal }))
+);
+const MetricInfoModal = lazy(() =>
+  import('./ui/Modals').then((m) => ({ default: m.MetricInfoModal }))
+);
+const MuseumModal = lazy(() =>
+  import('./ui/Modals').then((m) => ({ default: m.MuseumModal }))
+);
+const ProInsightModal = lazy(() =>
+  import('./ui/PaywallAndSponsorModal').then((m) => ({ default: m.ProInsightModal }))
+);
+const CameraLocalNoticeModal = lazy(() =>
+  import('./ui/PrivacyAndCameraNoticeModal').then((m) => ({ default: m.CameraLocalNoticeModal }))
+);
+const PrivacyZeroPiiModal = lazy(() =>
+  import('./ui/PrivacyAndCameraNoticeModal').then((m) => ({ default: m.PrivacyZeroPiiModal }))
+);
+const ActiveSkillCheckRunner = lazy(() =>
+  import('./ui/SkillCheckExperience').then((m) => ({ default: m.ActiveSkillCheckRunner }))
+);
+const HubSkillChecksTab = lazy(() =>
+  import('./ui/SkillCheckExperience').then((m) => ({ default: m.HubSkillChecksTab }))
+);
+const OwnerCheckTrackerModal = lazy(() =>
+  import('./ui/SkillCheckExperience').then((m) => ({ default: m.OwnerCheckTrackerModal }))
+);
 import {
   type CheckVisibilityMode,
   clearUrlCheckParams,
@@ -2530,43 +2568,45 @@ export function App() {
 
   if (activeCheckRun) {
     return (
-      <ActiveSkillCheckRunner
-        check={activeCheckRun.check}
-        token={activeCheckRun.token}
-        mode={activeCheckRun.mode}
-        isSelfPractice={activeCheckRun.isSelfPractice}
-        muted={Boolean(meta.muted || meta.soundProfile === 'off')}
-        onToggleMute={() =>
-          setMeta((m) => {
-            const nextMuted = !(m.muted || m.soundProfile === 'off');
-            return {
-              ...m,
-              muted: nextMuted,
-              soundProfile: nextMuted ? 'off' : m.soundProfile === 'off' ? 'groove' : m.soundProfile,
-            };
-          })
-        }
-        onExitToHub={() => {
-          clearUrlCheckParams();
-          setActiveCheckRun(null);
-          setInHub(true);
-          setHubTab('checks');
-          setChecksRefreshSeq((s) => s + 1);
-        }}
-        onCreateOwnChallengeLink={(chk) => {
-          clearUrlCheckParams();
-          const rec = createNewCheckLinkRecord(chk, 'challenge', '');
-          const shareUrl = buildCheckShareUrl(rec.slug, rec.token);
-          if (navigator.clipboard?.writeText) {
-            void navigator.clipboard.writeText(shareUrl).catch(() => {});
+      <Suspense fallback={null}>
+        <ActiveSkillCheckRunner
+          check={activeCheckRun.check}
+          token={activeCheckRun.token}
+          mode={activeCheckRun.mode}
+          isSelfPractice={activeCheckRun.isSelfPractice}
+          muted={Boolean(meta.muted || meta.soundProfile === 'off')}
+          onToggleMute={() =>
+            setMeta((m) => {
+              const nextMuted = !(m.muted || m.soundProfile === 'off');
+              return {
+                ...m,
+                muted: nextMuted,
+                soundProfile: nextMuted ? 'off' : m.soundProfile === 'off' ? 'groove' : m.soundProfile,
+              };
+            })
           }
-          setActiveCheckRun(null);
-          setInHub(true);
-          setHubTab('checks');
-          setChecksRefreshSeq((s) => s + 1);
-          setOwnerTrackerModal({ check: chk, token: rec.token });
-        }}
-      />
+          onExitToHub={() => {
+            clearUrlCheckParams();
+            setActiveCheckRun(null);
+            setInHub(true);
+            setHubTab('checks');
+            setChecksRefreshSeq((s) => s + 1);
+          }}
+          onCreateOwnChallengeLink={(chk) => {
+            clearUrlCheckParams();
+            const rec = createNewCheckLinkRecord(chk, 'challenge', '');
+            const shareUrl = buildCheckShareUrl(rec.slug, rec.token);
+            if (navigator.clipboard?.writeText) {
+              void navigator.clipboard.writeText(shareUrl).catch(() => {});
+            }
+            setActiveCheckRun(null);
+            setInHub(true);
+            setHubTab('checks');
+            setChecksRefreshSeq((s) => s + 1);
+            setOwnerTrackerModal({ check: chk, token: rec.token });
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -3607,21 +3647,23 @@ export function App() {
                 })}
               </div>
             ) : hubTab === 'checks' ? (
-              <HubSkillChecksTab
-                refreshTrigger={checksRefreshSeq}
-                onPlaySelfCheck={(chk) => {
-                  const practiceToken = generateCheckToken(chk.slug, 'challenge');
-                  setActiveCheckRun({
-                    check: chk,
-                    token: practiceToken,
-                    mode: 'challenge',
-                    isSelfPractice: true,
-                  });
-                }}
-                onOpenOwnerTracker={(chk, tok) => {
-                  setOwnerTrackerModal({ check: chk, token: tok });
-                }}
-              />
+              <Suspense fallback={null}>
+                <HubSkillChecksTab
+                  refreshTrigger={checksRefreshSeq}
+                  onPlaySelfCheck={(chk) => {
+                    const practiceToken = generateCheckToken(chk.slug, 'challenge');
+                    setActiveCheckRun({
+                      check: chk,
+                      token: practiceToken,
+                      mode: 'challenge',
+                      isSelfPractice: true,
+                    });
+                  }}
+                  onOpenOwnerTracker={(chk, tok) => {
+                    setOwnerTrackerModal({ check: chk, token: tok });
+                  }}
+                />
+              </Suspense>
             ) : (
               <div className="apple-cards-scroll">
                 <div className="ios-context-chips">
@@ -3729,6 +3771,7 @@ export function App() {
         </div>
       )}
 
+      <Suspense fallback={null}>
       {ownerTrackerModal && (
         <OwnerCheckTrackerModal
           check={ownerTrackerModal.check}
@@ -4111,6 +4154,7 @@ export function App() {
           onClose={() => setReelShareModalOpen(false)}
         />
       )}
+      </Suspense>
     </div>
   );
 }

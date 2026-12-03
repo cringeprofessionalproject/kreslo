@@ -4,9 +4,17 @@ import { App } from './App';
 import { rememberActiveBotFromUrl } from './game/telegramStars';
 import './styles.css';
 
+declare global {
+  interface Window {
+    __kresloCssDone?: boolean;
+    __kresloStep?: (pct: number, label?: string) => void;
+    __kresloFinishBoot?: () => void;
+  }
+}
+
+window.__kresloStep?.(78, 'Тасуем рабочие дилеммы…');
 rememberActiveBotFromUrl();
 
-// Скрипт Telegram грузим только внутри Telegram и не блокируем запуск (telegram.org может быть недоступен)
 function isTelegramContext(): boolean {
   const w = window as unknown as { TelegramWebviewProxy?: unknown };
   return (
@@ -23,7 +31,6 @@ function loadTelegramScript(): Promise<void> {
       resolve();
       return;
     }
-    // Локальная копия SDK с нашего же домена (0 обращений к telegram.org, который блокируется ТСПУ на мобильных сетях!)
     const sc = document.createElement('script');
     sc.src = './telegram-web-app.js';
     sc.async = true;
@@ -39,11 +46,31 @@ function loadTelegramScript(): Promise<void> {
       finish();
     };
     document.head.appendChild(sc);
-    window.setTimeout(finish, 800);
+    window.setTimeout(finish, 700);
   });
 }
 
-// Инициализация Telegram Mini App (@vkreslegame)
+function waitForMainStylesheet(): Promise<void> {
+  return new Promise((resolve) => {
+    const link = document.getElementById('kreslo-main-css') as HTMLLinkElement | null;
+    if (!link || window.__kresloCssDone || link.media === 'all') {
+      if (link) link.media = 'all';
+      resolve();
+      return;
+    }
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      link.media = 'all';
+      resolve();
+    };
+    link.addEventListener('load', done, { once: true });
+    link.addEventListener('error', done, { once: true });
+    window.setTimeout(done, 2500);
+  });
+}
+
 function initTelegramMiniApp() {
   const tg = (
     window as unknown as {
@@ -65,7 +92,7 @@ function initTelegramMiniApp() {
     tg.disableVerticalSwipes?.();
     const curBg =
       getComputedStyle(document.documentElement).getPropertyValue('--bg-canvas').trim() ||
-      '#0c1219';
+      '#0d1512';
     tg.setHeaderColor?.(curBg);
     tg.setBackgroundColor?.(curBg);
   } catch {
@@ -81,7 +108,6 @@ const isLocalDevHost =
 
 if ('serviceWorker' in navigator) {
   if (isLocalDevHost) {
-    // На localhost отключаем старый Service Worker и очищаем кэш, чтобы свежая сборка всегда открывалась сразу
     void navigator.serviceWorker.getRegistrations().then((regs) => {
       const hadController = Boolean(navigator.serviceWorker.controller) && regs.length > 0;
       Promise.all([
@@ -101,9 +127,9 @@ if ('serviceWorker' in navigator) {
     let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       try {
-        if (hadPrevController && !refreshing && !sessionStorage.getItem('kreslo_sw_reloaded_v56')) {
+        if (hadPrevController && !refreshing && !sessionStorage.getItem('kreslo_sw_reloaded_v57')) {
           refreshing = true;
-          sessionStorage.setItem('kreslo_sw_reloaded_v56', '1');
+          sessionStorage.setItem('kreslo_sw_reloaded_v57', '1');
           window.location.reload();
         }
       } catch {
@@ -121,11 +147,21 @@ if ('serviceWorker' in navigator) {
   }
 }
 
-void loadTelegramScript().then(() => {
+void Promise.all([loadTelegramScript(), waitForMainStylesheet()]).then(() => {
+  window.__kresloStep?.(94, 'Открываем кабинет…');
   initTelegramMiniApp();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
     </StrictMode>
   );
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      window.__kresloFinishBoot?.();
+      // В фоне прогреваем лёгкие окна итогов через 2.2 с, когда первый экран уже полностью интерактивен
+      window.setTimeout(() => {
+        void import('./ui/Modals');
+      }, 2200);
+    });
+  });
 });

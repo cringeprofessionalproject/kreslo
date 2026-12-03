@@ -22,7 +22,12 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="./icon-512.png" />
-    <link rel="stylesheet" href="./assets/fonts/fonts.css" />
+    <link
+      rel="stylesheet"
+      href="./assets/fonts/fonts.css"
+      media="print"
+      onload="this.media='all'"
+    />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
@@ -33,26 +38,235 @@
         margin: 0;
         padding: 0;
         background-color: #0d1512;
+        color: #f4efe4;
+      }
+      #kreslo-boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        background: radial-gradient(circle at 50% 28%, #162620 0%, #0d1512 68%, #080d0b 100%);
+        color: #f4efe4;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 28px 24px calc(env(safe-area-inset-bottom, 0px) + 28px);
+        box-sizing: border-box;
+        transition: opacity 0.2s ease-out;
+      }
+      .kbs-wrap {
+        width: 100%;
+        max-width: 340px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      .kbs-mark {
+        width: 54px;
+        height: 54px;
+        border-radius: 16px;
+        background: rgba(244, 239, 228, 0.05);
+        border: 1px solid rgba(255, 209, 102, 0.34);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      }
+      .kbs-kicker {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #d6a85a;
+        margin-bottom: 6px;
+      }
+      .kbs-title {
+        font-size: 28px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        margin: 0 0 22px;
+        color: #faf6ee;
+      }
+      .kbs-bar-track {
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(244, 239, 228, 0.11);
+        overflow: hidden;
+        position: relative;
+      }
+      .kbs-bar-fill {
+        height: 100%;
+        width: 14%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #c89646 0%, #ffd166 60%, #faf6ee 100%);
+        transition: width 0.22s ease-out;
+      }
+      .kbs-meta {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 9px;
+        font-size: 12px;
+        color: rgba(244, 239, 228, 0.72);
+      }
+      .kbs-pct {
+        font-variant-numeric: tabular-nums;
+        font-weight: 800;
+        color: #ffd166;
+      }
+      .kbs-tip {
+        margin-top: 24px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: rgba(244, 239, 228, 0.04);
+        border: 1px solid rgba(244, 239, 228, 0.09);
+        font-size: 12.5px;
+        line-height: 1.44;
+        color: rgba(244, 239, 228, 0.76);
+      }
+      .kbs-tip b {
+        color: #faf6ee;
+      }
+      .kbs-reset-btn {
+        display: none;
+        margin-top: 16px;
+        padding: 11px 16px;
+        border-radius: 12px;
+        border: 0;
+        background: #f4efe4;
+        color: #0d1512;
+        font-weight: 800;
+        font-size: 13.5px;
+        cursor: pointer;
       }
     </style>
   </head>
   <body>
+    <div id="kreslo-boot-splash" aria-live="polite">
+      <div class="kbs-wrap">
+        <div class="kbs-mark" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+            <path
+              d="M7 5.5C7 4.4 7.9 3.5 9 3.5H17C18.1 3.5 19 4.4 19 5.5V14.5H7V5.5Z"
+              stroke="#ffd166"
+              stroke-width="1.8"
+            />
+            <path
+              d="M4.5 11.5V15.5C4.5 16.6 5.4 17.5 6.5 17.5H19.5C20.6 17.5 21.5 16.6 21.5 15.5V11.5"
+              stroke="#f4efe4"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            />
+            <path
+              d="M13 17.5V22M8.5 22.5H17.5"
+              stroke="#ffd166"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            />
+          </svg>
+        </div>
+        <div class="kbs-kicker">Симулятор рабочих решений</div>
+        <h1 class="kbs-title">КРЕСЛО</h1>
+        <div class="kbs-bar-track">
+          <div id="kreslo-boot-fill" class="kbs-bar-fill"></div>
+        </div>
+        <div class="kbs-meta">
+          <span id="kreslo-boot-stage">Подключаем кабинет…</span>
+          <span id="kreslo-boot-pct" class="kbs-pct">14%</span>
+        </div>
+        <div id="kreslo-boot-tip" class="kbs-tip">
+          <b>Правило баланса:</b> и падение шкалы в 0%, и перегрев в 100% одинаково заканчивают смену.
+        </div>
+        <button id="kreslo-boot-reset" type="button" class="kbs-reset-btn">
+          Сбросить кэш и перезапустить
+        </button>
+      </div>
+    </div>
+
     <div id="root"></div>
+
     <script>
-      // Мгновенно снимаем белый системный лоадер Telegram WebView на 0-й миллисекунде (до загрузки бандлов)
       (function () {
+        // 1. На 0-й мс снимаем белый системный лоадер Telegram, раскрываем окно и красим шапку в тёмный цвет игры
         try {
-          if (window.TelegramWebviewProxy && typeof window.TelegramWebviewProxy.postEvent === 'function') {
-            window.TelegramWebviewProxy.postEvent('web_app_ready', '{}');
-            window.TelegramWebviewProxy.postEvent('web_app_expand', '{}');
-          } else if (window.external && typeof window.external.notify === 'function') {
-            window.external.notify(JSON.stringify({ eventType: 'web_app_ready', eventData: {} }));
-            window.external.notify(JSON.stringify({ eventType: 'web_app_expand', eventData: {} }));
-          }
+          var postTg = function (ev, data) {
+            var str = JSON.stringify(data || {});
+            if (window.TelegramWebviewProxy && typeof window.TelegramWebviewProxy.postEvent === 'function') {
+              window.TelegramWebviewProxy.postEvent(ev, str);
+            } else if (window.external && typeof window.external.notify === 'function') {
+              window.external.notify(JSON.stringify({ eventType: ev, eventData: data || {} }));
+            }
+          };
+          postTg('web_app_ready', {});
+          postTg('web_app_expand', {});
+          postTg('web_app_set_background_color', { color: '#0d1512' });
+          postTg('web_app_set_header_color', { color: '#0d1512' });
         } catch (e) {}
-      })();
-      // Страховка от «белого/чёрного экрана»: если за 6 с игра не отрисовалась — показываем ошибку и кнопку сброса
-      (function () {
+
+        // 2. Короткие подсказки на время холодной загрузки
+        var tips = [
+          '<b>Правило баланса:</b> и падение шкалы в 0%, и перегрев в 100% одинаково заканчивают смену.',
+          '<b>Прогноз хода:</b> потяните карточку влево или вправо — точки над шкалами покажут, какие ресурсы заденет выбор.',
+          '<b>Реальные дела:</b> карточки с золотой рамкой основаны на настоящих решениях и провалах известных компаний.'
+        ];
+        var tipEl = document.getElementById('kreslo-boot-tip');
+        if (tipEl) tipEl.innerHTML = tips[Math.floor(Math.random() * tips.length)];
+
+        // 3. Плавная живая шкала прогресса с привязкой к реальным этапам загрузки CSS и JS
+        var pct = 14;
+        var finished = false;
+        var fillEl = document.getElementById('kreslo-boot-fill');
+        var pctEl = document.getElementById('kreslo-boot-pct');
+        var stageEl = document.getElementById('kreslo-boot-stage');
+        var resetBtn = document.getElementById('kreslo-boot-reset');
+
+        var renderBar = function (nextPct, label) {
+          if (finished) return;
+          if (nextPct > pct) pct = Math.min(100, Math.round(nextPct));
+          if (fillEl) fillEl.style.width = pct + '%';
+          if (pctEl) pctEl.textContent = pct + '%';
+          if (label && stageEl) stageEl.textContent = label;
+        };
+
+        window.__kresloStep = renderBar;
+        window.__kresloOnCss = function () {
+          renderBar(58, 'Подгружаем колоду решений…');
+        };
+        if (window.__kresloCssDone) window.__kresloOnCss();
+
+        var creepTimer = setInterval(function () {
+          if (finished) {
+            clearInterval(creepTimer);
+            return;
+          }
+          if (pct < 42) renderBar(pct + 4, 'Загружаем оформление…');
+          else if (pct < 74) renderBar(pct + 3, 'Подгружаем колоду решений…');
+          else if (pct < 90) renderBar(pct + 1);
+        }, 180);
+
+        window.__kresloFinishBoot = function () {
+          if (finished) return;
+          finished = true;
+          clearInterval(creepTimer);
+          if (fillEl) fillEl.style.width = '100%';
+          if (pctEl) pctEl.textContent = '100%';
+          if (stageEl) stageEl.textContent = 'Смена готова';
+          var sp = document.getElementById('kreslo-boot-splash');
+          if (sp) {
+            sp.style.opacity = '0';
+            sp.style.pointerEvents = 'none';
+            setTimeout(function () {
+              if (sp.parentNode) sp.parentNode.removeChild(sp);
+            }, 220);
+          }
+        };
+
+        // 4. Страховка на случай обрыва сети или зависшего старого кэша
         var errs = [];
         window.addEventListener('error', function (e) {
           errs.push(String(e.message || e.error || 'error'));
@@ -61,23 +275,31 @@
           errs.push(String((e.reason && (e.reason.message || e.reason)) || 'rejection'));
         });
         setTimeout(function () {
-          var r = document.getElementById('root');
-          if (r && r.childElementCount === 0) {
-            r.innerHTML =
-              '<div style="font-family:-apple-system,system-ui,sans-serif;color:#f4efe4;padding:32px 24px;max-width:420px;margin:0 auto">' +
-              '<div style="font-size:20px;font-weight:800;margin-bottom:10px">КРЕСЛО не запустилось</div>' +
-              '<div style="opacity:.7;font-size:14px;line-height:1.45;margin-bottom:16px">' +
-              (errs.length ? 'Ошибка: ' + errs[0].slice(0, 160) : 'Игра не загрузилась (медленная сеть или старый кэш).') +
-              '</div><button id="kreslo-reset" style="padding:12px 18px;border-radius:12px;border:0;background:#f4efe4;color:#0d1512;font-weight:800;font-size:15px">Сбросить кэш и перезапустить</button></div>';
-            document.getElementById('kreslo-reset').onclick = function () {
+          if (finished) return;
+          if (stageEl) {
+            stageEl.textContent = errs.length
+              ? 'Ошибка: ' + errs[0].slice(0, 72)
+              : 'Медленное соединение — догружаем пакеты…';
+          }
+          if (resetBtn) {
+            resetBtn.style.display = 'inline-block';
+            resetBtn.onclick = function () {
               var done = function () { location.reload(); };
               Promise.all([
-                (navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (x) { return x.unregister(); })); }) : Promise.resolve()),
-                (window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : Promise.resolve())
+                navigator.serviceWorker
+                  ? navigator.serviceWorker.getRegistrations().then(function (rs) {
+                      return Promise.all(rs.map(function (x) { return x.unregister(); }));
+                    })
+                  : Promise.resolve(),
+                window.caches
+                  ? caches.keys().then(function (ks) {
+                      return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+                    })
+                  : Promise.resolve()
               ]).then(done, done);
             };
           }
-        }, 6000);
+        }, 8500);
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>
