@@ -30,7 +30,7 @@
     />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./icon-192.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icon-192.png" />
     <title>КРЕСЛО · Симулятор рабочих решений</title>
     <style>
       html,
@@ -100,10 +100,10 @@
       }
       .kbs-bar-fill {
         height: 100%;
-        width: 14%;
+        width: 10%;
         border-radius: 999px;
         background: linear-gradient(90deg, #c89646 0%, #ffd166 60%, #faf6ee 100%);
-        transition: width 0.22s ease-out;
+        transition: width 0.28s ease-out;
       }
       .kbs-meta {
         width: 100%;
@@ -128,21 +128,10 @@
         font-size: 12.5px;
         line-height: 1.44;
         color: rgba(244, 239, 228, 0.76);
+        transition: opacity 0.25s ease;
       }
       .kbs-tip b {
         color: #faf6ee;
-      }
-      .kbs-reset-btn {
-        display: none;
-        margin-top: 16px;
-        padding: 11px 16px;
-        border-radius: 12px;
-        border: 0;
-        background: #f4efe4;
-        color: #0d1512;
-        font-weight: 800;
-        font-size: 13.5px;
-        cursor: pointer;
       }
     </style>
   </head>
@@ -177,14 +166,11 @@
         </div>
         <div class="kbs-meta">
           <span id="kreslo-boot-stage">Подключаем кабинет…</span>
-          <span id="kreslo-boot-pct" class="kbs-pct">14%</span>
+          <span id="kreslo-boot-pct" class="kbs-pct">10%</span>
         </div>
         <div id="kreslo-boot-tip" class="kbs-tip">
           <b>Правило баланса:</b> и падение шкалы в 0%, и перегрев в 100% одинаково заканчивают смену.
         </div>
-        <button id="kreslo-boot-reset" type="button" class="kbs-reset-btn">
-          Сбросить кэш и перезапустить
-        </button>
       </div>
     </div>
 
@@ -192,7 +178,7 @@
 
     <script>
       (function () {
-        // 1. На 0-й мс снимаем белый системный лоадер Telegram, раскрываем окно и красим шапку в тёмный цвет игры
+        // 1. На 0-й мс раскрываем шторку Telegram и задаём тёмный цвет шапки/фона
         try {
           var postTg = function (ev, data) {
             var str = JSON.stringify(data || {});
@@ -208,51 +194,90 @@
           postTg('web_app_set_header_color', { color: '#0d1512' });
         } catch (e) {}
 
-        // 2. Короткие подсказки на время холодной загрузки
+        // 2. Ротация коротких игровых карточек-советов при долгой мобильной сети
         var tips = [
           '<b>Правило баланса:</b> и падение шкалы в 0%, и перегрев в 100% одинаково заканчивают смену.',
           '<b>Прогноз хода:</b> потяните карточку влево или вправо — точки над шкалами покажут, какие ресурсы заденет выбор.',
           '<b>Реальные дела:</b> карточки с золотой рамкой основаны на настоящих решениях и провалах известных компаний.'
         ];
+        var tipIdx = Math.floor(Math.random() * tips.length);
         var tipEl = document.getElementById('kreslo-boot-tip');
-        if (tipEl) tipEl.innerHTML = tips[Math.floor(Math.random() * tips.length)];
+        if (tipEl) tipEl.innerHTML = tips[tipIdx];
 
-        // 3. Плавная живая шкала прогресса с привязкой к реальным этапам загрузки CSS и JS
-        var pct = 14;
+        // 3. Реальный учёт загруженных модулей (PerformanceObserver) + мягкая асимптотика без залипания на 90%
+        var pct = 10;
         var finished = false;
+        var loadedAssets = 0;
+        var expectedAssets = 6;
         var fillEl = document.getElementById('kreslo-boot-fill');
         var pctEl = document.getElementById('kreslo-boot-pct');
         var stageEl = document.getElementById('kreslo-boot-stage');
-        var resetBtn = document.getElementById('kreslo-boot-reset');
 
-        var renderBar = function (nextPct, label) {
+        var stageByPct = function (val) {
+          if (val < 32) return 'Подключаем кабинет…';
+          if (val < 58) return 'Загружаем оформление…';
+          if (val < 82) return 'Подгружаем карточки…';
+          return 'Открываем смену…';
+        };
+
+        var renderBar = function (nextPct, customLabel) {
           if (finished) return;
-          if (nextPct > pct) pct = Math.min(100, Math.round(nextPct));
-          if (fillEl) fillEl.style.width = pct + '%';
-          if (pctEl) pctEl.textContent = pct + '%';
-          if (label && stageEl) stageEl.textContent = label;
+          if (nextPct > pct) pct = Math.min(98.4, nextPct);
+          var shown = Math.round(pct);
+          if (fillEl) fillEl.style.width = pct.toFixed(1) + '%';
+          if (pctEl) pctEl.textContent = shown + '%';
+          if (stageEl) stageEl.textContent = customLabel || stageByPct(shown);
         };
 
         window.__kresloStep = renderBar;
         window.__kresloOnCss = function () {
-          renderBar(58, 'Подгружаем колоду решений…');
+          renderBar(Math.max(pct, 44));
         };
         if (window.__kresloCssDone) window.__kresloOnCss();
 
+        if (typeof PerformanceObserver !== 'undefined') {
+          try {
+            var po = new PerformanceObserver(function (list) {
+              var entries = list.getEntries();
+              for (var i = 0; i < entries.length; i++) {
+                var nm = entries[i].name || '';
+                if (/\.(js|css)(\?|$)/.test(nm)) {
+                  loadedAssets += 1;
+                  var realTarget = 14 + Math.min(1, loadedAssets / expectedAssets) * 74;
+                  renderBar(realTarget);
+                }
+              }
+            });
+            po.observe({ type: 'resource', buffered: true });
+          } catch (e) {}
+        }
+
+        // Плавное замедляющееся движение, которое НИКОГДА не встаёт колом на одной цифре
         var creepTimer = setInterval(function () {
           if (finished) {
             clearInterval(creepTimer);
             return;
           }
-          if (pct < 42) renderBar(pct + 4, 'Загружаем оформление…');
-          else if (pct < 74) renderBar(pct + 3, 'Подгружаем колоду решений…');
-          else if (pct < 90) renderBar(pct + 1);
-        }, 180);
+          var step = (97.5 - pct) * 0.055;
+          renderBar(pct + Math.max(0.22, step));
+        }, 260);
+
+        var tipTimer = setInterval(function () {
+          if (finished) {
+            clearInterval(tipTimer);
+            return;
+          }
+          if (tipEl) {
+            tipIdx = (tipIdx + 1) % tips.length;
+            tipEl.innerHTML = tips[tipIdx];
+          }
+        }, 4200);
 
         window.__kresloFinishBoot = function () {
           if (finished) return;
           finished = true;
           clearInterval(creepTimer);
+          clearInterval(tipTimer);
           if (fillEl) fillEl.style.width = '100%';
           if (pctEl) pctEl.textContent = '100%';
           if (stageEl) stageEl.textContent = 'Смена готова';
@@ -265,41 +290,6 @@
             }, 220);
           }
         };
-
-        // 4. Страховка на случай обрыва сети или зависшего старого кэша
-        var errs = [];
-        window.addEventListener('error', function (e) {
-          errs.push(String(e.message || e.error || 'error'));
-        });
-        window.addEventListener('unhandledrejection', function (e) {
-          errs.push(String((e.reason && (e.reason.message || e.reason)) || 'rejection'));
-        });
-        setTimeout(function () {
-          if (finished) return;
-          if (stageEl) {
-            stageEl.textContent = errs.length
-              ? 'Ошибка: ' + errs[0].slice(0, 72)
-              : 'Медленное соединение — догружаем пакеты…';
-          }
-          if (resetBtn) {
-            resetBtn.style.display = 'inline-block';
-            resetBtn.onclick = function () {
-              var done = function () { location.reload(); };
-              Promise.all([
-                navigator.serviceWorker
-                  ? navigator.serviceWorker.getRegistrations().then(function (rs) {
-                      return Promise.all(rs.map(function (x) { return x.unregister(); }));
-                    })
-                  : Promise.resolve(),
-                window.caches
-                  ? caches.keys().then(function (ks) {
-                      return Promise.all(ks.map(function (k) { return caches.delete(k); }));
-                    })
-                  : Promise.resolve()
-              ]).then(done, done);
-            };
-          }
-        }, 8500);
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

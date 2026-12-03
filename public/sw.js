@@ -1,4 +1,4 @@
-const CACHE_NAME = 'heuristics-kreslo-sim-v57';
+const CACHE_NAME = 'heuristics-kreslo-sim-v58';
 const PRECACHE = [
   './',
   './index.html',
@@ -27,16 +27,13 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Умное кэширование для экономии трафика CDN и мгновенной загрузки:
-// - тяжелые неизменяемые ассеты (шрифты, WASM-модель лица, портреты, звук) — Cache-First (качаются 1 раз);
-// - оболочка игры (HTML/JS/CSS) — Network-First с офлайн-резервом.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = event.request.url;
   if (!url.startsWith(self.location.origin) || url.includes('/api/')) return;
 
   const isHeavyStaticAsset =
-    /\/assets\/[^/]+-[A-Za-z0-9_-]{6,}\.(js|css)$/.test(url) ||
+    /\/assets\/[^/]+\.(js|css)$/.test(url) ||
     url.includes('/assets/mediapipe/') ||
     url.includes('/assets/fonts/') ||
     url.includes('/assets/portraits/') ||
@@ -71,6 +68,12 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+      .catch(() =>
+        caches.match(event.request).then((cached) => {
+          if (cached) return cached;
+          if (event.request.mode === 'navigate') return caches.match('./index.html');
+          return Response.error();
+        })
+      )
   );
 });

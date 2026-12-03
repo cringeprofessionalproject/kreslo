@@ -48,7 +48,9 @@ import {
 } from './game/blockCampaignEngine';
 import {
   DIRECT_PLAY_SLUGS,
+  ensurePackLoaded,
   getJobPack,
+  isPackLoaded,
   parseDirectPlayPackFromWindow,
   SHOWCASE_PACKS,
 } from './game/packs';
@@ -775,7 +777,12 @@ export function App() {
     }
     return loaded;
   });
-  const pack: JobPack = useMemo(() => getJobPack(meta.selectedPackId), [meta.selectedPackId]);
+  const [packLoadSeq, setPackLoadSeq] = useState(0);
+  const pack: JobPack = useMemo(
+    () => getJobPack(meta.selectedPackId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [meta.selectedPackId, packLoadSeq]
+  );
 
   const [inHub, setInHub] = useState(() => !initialDirectPackId);
   const [hasActiveRun, setHasActiveRun] = useState(() => Boolean(initialDirectPackId));
@@ -953,6 +960,13 @@ export function App() {
     const g = parseDuelRouteFromWindow();
     return g ? { open: true, ghost: g } : { open: false, ghost: null };
   });
+
+  useEffect(() => {
+    const targetId = duelModalState.ghost?.packId ?? meta.selectedPackId;
+    if (!isPackLoaded(targetId)) {
+      void ensurePackLoaded(targetId).then(() => setPackLoadSeq((s) => s + 1));
+    }
+  }, [duelModalState.ghost?.packId, meta.selectedPackId]);
   const [savesUsedInRun, setSavesUsedInRun] = useState(0);
   const [pendingGachaCrash, setPendingGachaCrash] = useState<{
     endDef: EndingDef;
@@ -1579,6 +1593,13 @@ export function App() {
 
   const startPackRun = useCallback(
     (targetPackId: PackId, startBlock: 1 | 2 | 3 = 1, bumpAttempt = false) => {
+      if (!isPackLoaded(targetPackId)) {
+        void ensurePackLoaded(targetPackId).then(() => {
+          setPackLoadSeq((s) => s + 1);
+          startPackRun(targetPackId, startBlock, bumpAttempt);
+        });
+        return;
+      }
       const p = getJobPack(targetPackId);
       const prevAttempts = meta.attemptsByPack[p.id] ?? 1;
       const nextAttempt = bumpAttempt ? prevAttempts + 1 : prevAttempts;

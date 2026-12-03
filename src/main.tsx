@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { preloadInitialPack, warmShowcasePacksInBackground } from './game/packs';
 import { rememberActiveBotFromUrl } from './game/telegramStars';
 import './styles.css';
 
@@ -12,7 +13,7 @@ declare global {
   }
 }
 
-window.__kresloStep?.(78, 'Тасуем рабочие дилеммы…');
+window.__kresloStep?.(84, 'Тасуем рабочие дилеммы…');
 rememberActiveBotFromUrl();
 
 function isTelegramContext(): boolean {
@@ -123,19 +124,6 @@ if ('serviceWorker' in navigator) {
       });
     });
   } else if (import.meta.env.PROD) {
-    const hadPrevController = Boolean(navigator.serviceWorker.controller);
-    let refreshing = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      try {
-        if (hadPrevController && !refreshing && !sessionStorage.getItem('kreslo_sw_reloaded_v57')) {
-          refreshing = true;
-          sessionStorage.setItem('kreslo_sw_reloaded_v57', '1');
-          window.location.reload();
-        }
-      } catch {
-        // ignore in restricted webviews
-      }
-    });
     window.addEventListener('load', () => {
       navigator.serviceWorker
         .register('./sw.js')
@@ -147,8 +135,8 @@ if ('serviceWorker' in navigator) {
   }
 }
 
-void Promise.all([loadTelegramScript(), waitForMainStylesheet()]).then(() => {
-  window.__kresloStep?.(94, 'Открываем кабинет…');
+void Promise.all([loadTelegramScript(), waitForMainStylesheet(), preloadInitialPack()]).then(() => {
+  window.__kresloStep?.(95, 'Открываем кабинет…');
   initTelegramMiniApp();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
@@ -158,7 +146,7 @@ void Promise.all([loadTelegramScript(), waitForMainStylesheet()]).then(() => {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       window.__kresloFinishBoot?.();
-      // В фоне прогреваем лёгкие окна итогов через 2.2 с, когда первый экран уже полностью интерактивен
+      warmShowcasePacksInBackground();
       window.setTimeout(() => {
         void import('./ui/Modals');
       }, 2200);

@@ -3,8 +3,7 @@ import react from '@vitejs/plugin-react';
 
 /**
  * Делает основной CSS-файл неблокирующим для первого кадра WebKit/Telegram WebView,
- * чтобы встроенный в index.html экран загрузки «КРЕСЛО» со шкалой прогресса отрисовался за ~80 мс
- * вместо белого экрана ожидания скачивания 144 КБ стилей.
+ * чтобы встроенный в index.html экран загрузки «КРЕСЛО» со шкалой прогресса отрисовался за ~80 мс.
  */
 function nonBlockingBootCssPlugin(): Plugin {
   return {
@@ -33,7 +32,19 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/react')) return 'vendor-react';
           if (id.includes('node_modules/mediabunny')) return 'vendor-mediabunny';
-          if (id.includes('/src/game/packs/')) return 'game-packs';
+          if (
+            id.includes('/src/ui/CharacterArt') ||
+            id.includes('/src/ui/SceneBackdrop') ||
+            id.includes('/src/ui/Icons')
+          ) {
+            return 'ui-art';
+          }
+          if (
+            id.includes('/src/game/skillCheckSync') ||
+            id.includes('/src/game/skillChecksData')
+          ) {
+            return 'game-checks';
+          }
           if (id.includes('/src/game/proInsights')) return 'game-insights';
         },
       },
