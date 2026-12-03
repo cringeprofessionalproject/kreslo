@@ -780,6 +780,27 @@ export function App() {
     return null;
   });
   const [menuDrawerOpen, setMenuDrawerOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState<boolean>(() => {
+    if (!initialDirectPackId) return false;
+    try {
+      return localStorage.getItem('kreslo_hide_tutorial_v55') !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const [dontShowTutorialAgain, setDontShowTutorialAgain] = useState<boolean>(false);
+
+  const dismissTutorial = useCallback(() => {
+    sfxUiTap(true);
+    if (dontShowTutorialAgain) {
+      try {
+        localStorage.setItem('kreslo_hide_tutorial_v55', '1');
+      } catch {
+        // ignore
+      }
+    }
+    setTutorialOpen(false);
+  }, [dontShowTutorialAgain]);
 
   const [week, setWeek] = useState(1);
   const [stats, setStats] = useState<Stats>({ s1: 50, s2: 50, s3: 50, s4: 50 });
@@ -1606,6 +1627,15 @@ export function App() {
 
       setHasActiveRun(true);
       setInHub(false);
+      if (!bumpAttempt) {
+        try {
+          if (localStorage.getItem('kreslo_hide_tutorial_v55') !== '1') {
+            setTutorialOpen(true);
+          }
+        } catch {
+          setTutorialOpen(true);
+        }
+      }
       sfxCardFlip();
     },
     [drawNextForPack, meta.attemptsByPack, resetCardDomTransformImmediate, shareRunActive]
@@ -1620,7 +1650,7 @@ export function App() {
       side: 'left' | 'right',
       releaseOrigin?: { fromX: number; fromY: number; fromRot: number }
     ) => {
-      if (activeEnding || activeMiniGame || intermission) return;
+      if (activeEnding || activeMiniGame || intermission || tutorialOpen) return;
       const opt = side === 'left' ? currentCard.left : currentCard.right;
       const activeBlock = getBlockForWeek(week);
       const mult = activeBlock.riskMultiplier;
@@ -2036,6 +2066,7 @@ export function App() {
       stats,
       stopReelRecording,
       trackedCutoutCanvas,
+      tutorialOpen,
       usedOnce,
       webcamStream,
       week,
@@ -2043,6 +2074,16 @@ export function App() {
   );
 
   useEffect(() => {
+    if (tutorialOpen && !inHub) {
+      const onTutKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          dismissTutorial();
+        }
+      };
+      window.addEventListener('keydown', onTutKey);
+      return () => window.removeEventListener('keydown', onTutKey);
+    }
     if (
       inHub ||
       activeEnding ||
@@ -2073,6 +2114,7 @@ export function App() {
     activeEnding,
     activeMiniGame,
     commitChoice,
+    dismissTutorial,
     inHub,
     insightModalOpen,
     inspectedPillar,
@@ -2082,6 +2124,7 @@ export function App() {
     menuDrawerOpen,
     museumOpen,
     reelShareModalOpen,
+    tutorialOpen,
     vaultModalTab,
   ]);
 
@@ -2161,7 +2204,7 @@ export function App() {
 
   // ───────── ПРЯМОЙ 120Hz GPU-ДВИЖОК СВАЙПА ПО ВСЕЙ ЗОНЕ СЦЕНЫ (.card-stage) ─────────
   const onStagePointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    if (activeEnding || activeMiniGame || intermission || inHub) return;
+    if (activeEnding || activeMiniGame || intermission || inHub || tutorialOpen) return;
     // Если палец трогает живое лицо или панель настройки видео — карточка 100% неподвижна!
     if (faceBusyRef.current) return;
     const targetEl = e.target as HTMLElement | null;
@@ -2628,6 +2671,19 @@ export function App() {
             className="hb-circle-btn"
             onClick={() => {
               sfxUiTap();
+              setTutorialOpen(true);
+            }}
+            title="Как играть"
+            aria-label="Как играть"
+          >
+            <span style={{ fontWeight: 800, fontSize: 13.5, lineHeight: 1 }}>?</span>
+          </button>
+
+          <button
+            type="button"
+            className="hb-circle-btn"
+            onClick={() => {
+              sfxUiTap();
               setMenuDrawerOpen(true);
             }}
             aria-label="Параметры"
@@ -2656,7 +2712,9 @@ export function App() {
 
       {/* КОМПАКТНАЯ ПОЛОСКА 4 ПОКАЗАТЕЛЕЙ: схематично в покое, подробно — по тапу (раскрывается вниз) */}
       <section
-        className={`stat-strip ${statsExpanded ? 'expanded' : ''} ${revealSide ? 'previewing' : ''}`}
+        className={`stat-strip ${statsExpanded ? 'expanded' : ''} ${revealSide ? 'previewing' : ''} ${
+          tutorialOpen && !inHub ? 'tut-spotlight' : ''
+        }`}
       >
         <button
           type="button"
@@ -2756,6 +2814,124 @@ export function App() {
           </div>
         </div>
       </section>
+
+      {/* ВВОДНАЯ ПАМЯТКА ПЕРЕД СТАРТОМ С ВИЗУАЛЬНЫМИ СТРЕЛКАМИ К ШКАЛАМ И СВАЙПАМ */}
+      {tutorialOpen && !inHub && !activeEnding && !intermission && !activeMiniGame && (
+        <div
+          className="pregame-tut-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Как устроена игра"
+          onClick={dismissTutorial}
+        >
+          <div className="pregame-tut-inner" onClick={(e) => e.stopPropagation()}>
+            {/* 4 стрелки вверх прямо к верхним индикаторам */}
+            <div className="ptut-top-arrows" aria-hidden="true">
+              {pack.pillars.map((pil) => (
+                <div key={pil.key} className="ptut-up-col">
+                  <svg
+                    className="ptut-arrow-up"
+                    width="22"
+                    height="26"
+                    viewBox="0 0 22 26"
+                    fill="none"
+                  >
+                    <path
+                      d="M11 24V4M11 4L4 11M11 4L18 11"
+                      stroke="#ffd166"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="ptut-pil-tag">
+                    <PillarSvgIcon packId={pack.id} statKey={pil.key} size={12} />
+                    <b>{pil.label}</b>
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="ptut-card">
+              {/* Блок 1: Верхние индикаторы */}
+              <div className="ptut-block">
+                <span className="ptut-step-kicker">1 · ВЕРХНИЕ ПОКАЗАТЕЛИ</span>
+                <h4>Держите все четыре шкалы в балансе</h4>
+                <p>
+                  Падение в <b>0%</b> и перегрев в <b>100%</b> одинаково заканчивают смену. Когда
+                  тянете карточку, над иконками загораются маркеры <b>▲ / ▼</b> — какие показатели
+                  изменит это решение.
+                </p>
+              </div>
+
+              <div className="ptut-divider" />
+
+              {/* Блок 2: Визуальная схема свайпа влево/вправо со стрелками */}
+              <div className="ptut-block">
+                <span className="ptut-step-kicker">2 · ВЫБОР РЕШЕНИЯ СВАЙПОМ</span>
+                <div className="ptut-swipe-diagram" aria-hidden="true">
+                  <div className="ptut-side left">
+                    <svg width="44" height="28" viewBox="0 0 44 28" fill="none">
+                      <path
+                        d="M40 16C29 14 18 14 6 16M6 16L14 8M6 16L14 23"
+                        stroke="#ff8a7a"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    <span>Влево</span>
+                  </div>
+
+                  <div className="ptut-mini-card">
+                    <div className="ptut-mc-head" />
+                    <div className="ptut-mc-line w80" />
+                    <div className="ptut-mc-line w60" />
+                    <div className="ptut-mc-btns">
+                      <i />
+                      <i />
+                    </div>
+                  </div>
+
+                  <div className="ptut-side right">
+                    <svg width="44" height="28" viewBox="0 0 44 28" fill="none">
+                      <path
+                        d="M4 16C15 14 26 14 38 16M38 16L30 8M38 16L30 23"
+                        stroke="#6ad6ac"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    <span>Вправо</span>
+                  </div>
+                </div>
+
+                <h4>Тяните карточку влево или вправо</h4>
+                <p>
+                  При наклоне откроется полный текст ответа — отпустите карточку, чтобы принять
+                  решение <span>(или нажмите на вариант внизу дважды)</span>.
+                </p>
+              </div>
+
+              <div className="ptut-footer">
+                <label className="ptut-remember">
+                  <input
+                    type="checkbox"
+                    checked={dontShowTutorialAgain}
+                    onChange={(e) => setDontShowTutorialAgain(e.target.checked)}
+                  />
+                  <span>Больше не показывать</span>
+                </label>
+
+                <button type="button" className="ptut-start-btn" onClick={dismissTutorial}>
+                  Понятно, начать смену →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* КОНТЕКСТНЫЙ СЛОТ: появляется только когда есть что сказать (SMS, тост, подсказка новичку) */}
       {(() => {
@@ -3176,6 +3352,17 @@ export function App() {
                     <span>С лицом</span>
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  className="apple-cam-pill"
+                  onClick={() => {
+                    startPackRun(pack.id, 1, false);
+                    setTutorialOpen(true);
+                  }}
+                >
+                  <span>Как играть</span>
+                </button>
 
                 <button
                   type="button"

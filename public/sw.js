@@ -1,4 +1,4 @@
-const CACHE_NAME = 'heuristics-kreslo-sim-v54';
+const CACHE_NAME = 'heuristics-kreslo-sim-v55';
 const PRECACHE = [
   './',
   './index.html',

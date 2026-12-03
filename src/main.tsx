@@ -66,15 +66,46 @@ function initTelegramMiniApp() {
 
 window.addEventListener('load', initTelegramMiniApp);
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('./sw.js')
-      .then((reg) => {
-        reg.update().catch(() => {});
-      })
-      .catch(() => {});
-  });
+const isLocalDevHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+if ('serviceWorker' in navigator) {
+  if (isLocalDevHost) {
+    // На localhost отключаем старый Service Worker и очищаем кэш, чтобы свежая сборка всегда открывалась сразу
+    void navigator.serviceWorker.getRegistrations().then((regs) => {
+      const hadController = Boolean(navigator.serviceWorker.controller) && regs.length > 0;
+      Promise.all([
+        ...regs.map((r) => r.unregister()),
+        typeof caches !== 'undefined'
+          ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k))))
+          : Promise.resolve(),
+      ]).then(() => {
+        if (hadController && !sessionStorage.getItem('kreslo_sw_purged')) {
+          sessionStorage.setItem('kreslo_sw_purged', '1');
+          window.location.reload();
+        }
+      });
+    });
+  } else if (import.meta.env.PROD) {
+    const hadPrevController = Boolean(navigator.serviceWorker.controller);
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadPrevController && !refreshing && !sessionStorage.getItem('kreslo_sw_reloaded_v55')) {
+        refreshing = true;
+        sessionStorage.setItem('kreslo_sw_reloaded_v55', '1');
+        window.location.reload();
+      }
+    });
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('./sw.js')
+        .then((reg) => {
+          reg.update().catch(() => {});
+        })
+        .catch(() => {});
+    });
+  }
 }
 
 void loadTelegramScript().then(() => {

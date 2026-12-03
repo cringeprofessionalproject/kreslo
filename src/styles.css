@@ -8676,3 +8676,266 @@ body {
 .dilemma-card.card-real-case .dc-tier-badge {
   top: 34px;
 }
+
+/* ───────── v55: Вводная памятка перед стартом смены (визуальные стрелки к шкалам и свайпам) ───────── */
+.stat-strip.tut-spotlight {
+  position: relative;
+  z-index: 1220;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 2px rgba(255, 209, 102, 0.85),
+    0 8px 28px rgba(0, 0, 0, 0.65);
+  background: rgba(14, 22, 19, 0.96);
+}
+
+@keyframes ptutArrowBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes ptutCardSway {
+  0%, 100% { transform: translateX(-10px) rotate(-6deg); }
+  50% { transform: translateX(10px) rotate(6deg); }
+}
+
+@keyframes ptutFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pregame-tut-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1210;
+  background: rgba(6, 10, 10, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: calc(env(safe-area-inset-top, 0px) + 104px) 14px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  overflow-y: auto;
+  animation: ptutFadeIn 0.22s ease-out both;
+}
+
+.pregame-tut-inner {
+  width: 100%;
+  max-width: 404px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ptut-top-arrows {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 6px;
+}
+
+.ptut-up-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ptut-arrow-up {
+  animation: ptutArrowBob 1.35s ease-in-out infinite;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+}
+
+.ptut-up-col:nth-child(2) .ptut-arrow-up { animation-delay: 0.12s; }
+.ptut-up-col:nth-child(3) .ptut-arrow-up { animation-delay: 0.24s; }
+.ptut-up-col:nth-child(4) .ptut-arrow-up { animation-delay: 0.36s; }
+
+.ptut-pil-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px 5px;
+  border-radius: 8px;
+  background: rgba(255, 209, 102, 0.14);
+  border: 1px solid rgba(255, 209, 102, 0.38);
+  color: #f4efe4;
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ptut-pil-tag b {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ptut-card {
+  background: linear-gradient(180deg, rgba(18, 26, 24, 0.97) 0%, rgba(11, 16, 15, 0.98) 100%);
+  border: 1px solid rgba(244, 239, 228, 0.18);
+  border-radius: 20px;
+  padding: 16px 16px 15px;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.72);
+  color: #f4efe4;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.ptut-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ptut-step-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #ffd166;
+}
+
+.ptut-block h4 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: #faf6ee;
+}
+
+.ptut-block p {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.42;
+  color: rgba(244, 239, 228, 0.78);
+}
+
+.ptut-block p b {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.ptut-block p span {
+  color: rgba(244, 239, 228, 0.56);
+}
+
+.ptut-divider {
+  height: 1px;
+  background: rgba(244, 239, 228, 0.1);
+}
+
+.ptut-swipe-diagram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 10px;
+  margin: 2px 0 4px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ptut-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.ptut-side.left { color: #ff8a7a; }
+.ptut-side.right { color: #6ad6ac; }
+
+.ptut-mini-card {
+  width: 68px;
+  height: 86px;
+  border-radius: 10px;
+  background: #f4efe4;
+  border: 1.5px solid #181614;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.48);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  animation: ptutCardSway 2.3s ease-in-out infinite;
+}
+
+.ptut-mc-head {
+  height: 30px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #1d352d, #2c4a3e);
+}
+
+.ptut-mc-line {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(24, 22, 20, 0.28);
+}
+.ptut-mc-line.w80 { width: 82%; }
+.ptut-mc-line.w60 { width: 60%; }
+
+.ptut-mc-btns {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.ptut-mc-btns i {
+  display: block;
+  height: 10px;
+  border-radius: 3px;
+  background: rgba(24, 22, 20, 0.14);
+}
+
+.ptut-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.ptut-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: rgba(244, 239, 228, 0.68);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ptut-remember input {
+  width: 15px;
+  height: 15px;
+  accent-color: #ffd166;
+  margin: 0;
+}
+
+.ptut-start-btn {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 13px;
+  border: none;
+  background: #f4efe4;
+  color: #121816;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+  transition: transform 0.12s ease;
+}
+
+.ptut-start-btn:active {
+  transform: scale(0.98);
+}

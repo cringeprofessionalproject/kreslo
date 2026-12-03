@@ -7,11 +7,15 @@ import type { PackId } from '../types';
  * - Облачная синхронизация покупок через встроенный Telegram.WebApp.CloudStorage (0% ПДн, работает между телефоном и ноутбуком).
  */
 
-export const TELEGRAM_STARS_BLOCK2_PRICE = 79;
-export const TELEGRAM_STARS_BLOCK3_PRICE = 99;
-export const BARISTA_STARS_PRICE = 1; // Тестовая цена 1 ★ на Кофейне
+export const TELEGRAM_STARS_TEST_MODE = true; // Тестовый режим v55: все платные функции по 1 ★
 
-export const GACHA_SAVE_PRICES = [5, 9, 15] as const;
+export const TELEGRAM_STARS_BLOCK2_PRICE = TELEGRAM_STARS_TEST_MODE ? 1 : 79;
+export const TELEGRAM_STARS_BLOCK3_PRICE = TELEGRAM_STARS_TEST_MODE ? 1 : 99;
+export const BARISTA_STARS_PRICE = 1;
+
+export const GACHA_SAVE_PRICES = TELEGRAM_STARS_TEST_MODE
+  ? ([1, 1, 1] as const)
+  : ([5, 9, 15] as const);
 export const GACHA_FREE_DEATHS_GRACE = 2; // С 3-го срыва (или сразу в Блоках 2–3) предлагаем продолжить за ★
 
 export const TELEGRAM_PRIMARY_BOT = 'vkreslegame';
@@ -27,6 +31,9 @@ interface BotInvoiceSet {
   save_5: string;
   save_9: string;
   save_15: string;
+  test_block_2: string;
+  test_block_3: string;
+  test_save_1: string;
 }
 
 const INVOICES_BY_BOT: Record<BotKey, BotInvoiceSet> = {
@@ -38,6 +45,9 @@ const INVOICES_BY_BOT: Record<BotKey, BotInvoiceSet> = {
     save_5: 'https://t.me/$z-xZHe8OEUiSGAAAVXgU21G7Ohs',
     save_9: 'https://t.me/$4hYQOu8OEUiTGAAAVc5o3_cToH4',
     save_15: 'https://t.me/$iEGWP-8OEUiUGAAA2fAgEAia-FI',
+    test_block_2: 'https://t.me/$93HkeBy-iEjOHAAA5E7YDSi82k0',
+    test_block_3: 'https://t.me/$ytElFxy-iEjPHAAAdtI0NO9mYhE',
+    test_save_1: 'https://t.me/$lpS9oxy-iEjQHAAAbW8biNEfRyM',
   },
   heuristic_p1_bot: {
     block_2: 'https://t.me/$VO-gNdLKEUgOHwAA_l2kMUvpU-w',
@@ -47,6 +57,9 @@ const INVOICES_BY_BOT: Record<BotKey, BotInvoiceSet> = {
     save_5: 'https://t.me/$Y8s3YtLKEUgSHwAA6RFl9SqckRU',
     save_9: 'https://t.me/$EP2kEtLKEUgTHwAAqxuMcQR85uU',
     save_15: 'https://t.me/$K0H6RNLKEUgUHwAA1nrA5JzHhcQ',
+    test_block_2: 'https://t.me/$_3f529LKEUgQHwAAptik0ETrPwc',
+    test_block_3: 'https://t.me/$62eyAdLKEUgRHwAAKKJFLxfvZKM',
+    test_save_1: 'https://t.me/$_3f529LKEUgQHwAAptik0ETrPwc',
   },
 };
 
@@ -103,11 +116,13 @@ export function rememberActiveBotFromUrl(): void {
 }
 
 export function getTelegramStarsPriceForPack(packId?: PackId, blockNum: 2 | 3 = 2): number {
+  if (TELEGRAM_STARS_TEST_MODE) return 1;
   if (packId === 'barista_pro') return BARISTA_STARS_PRICE;
   return blockNum === 3 ? TELEGRAM_STARS_BLOCK3_PRICE : TELEGRAM_STARS_BLOCK2_PRICE;
 }
 
-export function getGachaSaveStarsPrice(savesUsedInRun: number): 5 | 9 | 15 {
+export function getGachaSaveStarsPrice(savesUsedInRun: number): 1 | 5 | 9 | 15 {
+  if (TELEGRAM_STARS_TEST_MODE) return 1;
   if (savesUsedInRun <= 0) return 5;
   if (savesUsedInRun === 1) return 9;
   return 15;
@@ -179,6 +194,9 @@ export function openTelegramStarsCheckout(
   packId?: PackId
 ): Promise<'paid' | 'cancelled' | 'failed' | 'unavailable'> {
   const botSet = INVOICES_BY_BOT[detectActiveBotKey()];
+  if (TELEGRAM_STARS_TEST_MODE) {
+    return openRawInvoiceUrl(blockNum === 3 ? botSet.test_block_3 : botSet.test_block_2);
+  }
   const url =
     packId === 'barista_pro'
       ? blockNum === 3
@@ -194,6 +212,9 @@ export function openTelegramStarsSaveCheckout(
   savesUsedInRun: number
 ): Promise<'paid' | 'cancelled' | 'failed' | 'unavailable'> {
   const botSet = INVOICES_BY_BOT[detectActiveBotKey()];
+  if (TELEGRAM_STARS_TEST_MODE) {
+    return openRawInvoiceUrl(botSet.test_save_1);
+  }
   const tier = getGachaSaveStarsPrice(savesUsedInRun);
   const url = tier === 5 ? botSet.save_5 : tier === 9 ? botSet.save_9 : botSet.save_15;
   return openRawInvoiceUrl(url);
