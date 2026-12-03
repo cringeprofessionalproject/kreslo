@@ -77,11 +77,21 @@ export function useLiveFaceTracker(
     void video.play().catch(() => {});
 
     let landmarkerInstance: Awaited<ReturnType<typeof getVideoFaceLandmarker>> = null;
-    getVideoFaceLandmarker().then((lm) => {
-      if (!cancelled) {
-        landmarkerInstance = lm;
-      }
-    });
+    let retryTimer = 0;
+    let attempts = 0;
+    const connectLandmarker = () => {
+      if (cancelled) return;
+      attempts += 1;
+      void getVideoFaceLandmarker().then((lm) => {
+        if (cancelled) return;
+        if (lm) {
+          landmarkerInstance = lm;
+        } else if (attempts < 4) {
+          retryTimer = window.setTimeout(connectLandmarker, 1500);
+        }
+      });
+    };
+    connectLandmarker();
 
     const tracker = trackerRef.current!;
     tracker.resetSmoothing();
@@ -109,6 +119,7 @@ export function useLiveFaceTracker(
 
     return () => {
       cancelled = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
       window.cancelAnimationFrame(rafId);
       video.srcObject = null;
       if (video.parentNode) video.parentNode.removeChild(video);

@@ -1,4 +1,7 @@
-const CACHE_NAME = 'heuristics-kreslo-sim-v59';
+const CACHE_NAME = 'heuristics-kreslo-sim-v60';
+// Отдельный вечный кэш для 13 МБ нейросети трекинга лица — НЕ удаляется при обновлении версий игры!
+const MEDIAPIPE_PERM_CACHE = 'heuristics-kreslo-mediapipe-perm-v1';
+
 const PRECACHE = [
   './',
   './index.html',
@@ -22,7 +25,13 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== MEDIAPIPE_PERM_CACHE)
+            .map((k) => caches.delete(k))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -30,11 +39,34 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = event.request.url;
+
+  const isMediaPipeAsset =
+    url.includes('/assets/mediapipe/') ||
+    url.includes('cdn.jsdelivr.net/npm/@mediapipe/tasks-vision') ||
+    url.includes('storage.googleapis.com/mediapipe-models/face_landmarker');
+
+  if (isMediaPipeAsset) {
+    event.respondWith(
+      caches.open(MEDIAPIPE_PERM_CACHE).then((mpCache) =>
+        mpCache.match(event.request).then(
+          (cached) =>
+            cached ||
+            fetch(event.request).then((res) => {
+              if (res && res.status === 200) {
+                mpCache.put(event.request, res.clone());
+              }
+              return res;
+            })
+        )
+      )
+    );
+    return;
+  }
+
   if (!url.startsWith(self.location.origin) || url.includes('/api/')) return;
 
   const isHeavyStaticAsset =
     /\/assets\/[^/]+\.(js|css)$/.test(url) ||
-    url.includes('/assets/mediapipe/') ||
     url.includes('/assets/fonts/') ||
     url.includes('/assets/portraits/') ||
     url.includes('/assets/plates/') ||

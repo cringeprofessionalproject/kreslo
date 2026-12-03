@@ -54,17 +54,70 @@ let cachedVisionMod: MediaPipeVisionModule | null = null;
 let videoLandmarkerPromise: Promise<FaceLandmarkerInstance | null> | null = null;
 let imageLandmarkerPromise: Promise<FaceLandmarkerInstance | null> | null = null;
 
-async function loadVisionModule(): Promise<MediaPipeVisionModule | null> {
-  if (cachedVisionMod) return cachedVisionMod;
+const CDN_VISION_BUNDLE =
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs';
+const CDN_WASM_ROOT = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm';
+const CDN_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
+function getLocalMediaPipeUrls() {
+  const base = `${window.location.origin}${window.location.pathname.replace(/\/[^/]*$/, '/')}`;
+  return {
+    bundleUrl: `${base}assets/mediapipe/vision_bundle.mjs`,
+    wasmUrl: `${base}assets/mediapipe/wasm`,
+    modelUrl: `${base}assets/mediapipe/face_landmarker.task`,
+  };
+}
+
+async function importWithTimeout<T>(url: string, timeoutMs: number): Promise<T> {
+  return await Promise.race([
+    import(/* @vite-ignore */ url) as Promise<T>,
+    new Promise<never>((_, reject) =>
+      window.setTimeout(() => reject(new Error('import timeout')), timeoutMs)
+    ),
+  ]);
+}
+
+async function loadVisionModule(): Promise<{
+  mod: MediaPipeVisionModule;
+  preferCdnAssets: boolean;
+} | null> {
+  if (cachedVisionMod) return { mod: cachedVisionMod, preferCdnAssets: cachedPreferCdn };
+  const local = getLocalMediaPipeUrls();
+  const isLocalhost =
+    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+
+  if (isLocalhost) {
+    try {
+      const mod = await importWithTimeout<MediaPipeVisionModule>(local.bundleUrl, 5000);
+      cachedVisionMod = mod;
+      cachedPreferCdn = false;
+      return { mod, preferCdnAssets: false };
+    } catch {
+      // fallback to CDN below
+    }
+  }
+
+  // На мобильных сетях РФ домен .ru на Fastly режется ТСПУ на 13 МБ WASM/модели,
+  // а jsDelivr + Google Storage (Brotli) пролетают на полной скорости за ~0.6 с (и кэшируются навсегда).
   try {
-    const bundleUrl = new URL('./assets/mediapipe/vision_bundle.mjs', window.location.href).href;
-    const mod = (await import(/* @vite-ignore */ bundleUrl)) as MediaPipeVisionModule;
+    const mod = await importWithTimeout<MediaPipeVisionModule>(CDN_VISION_BUNDLE, 6500);
     cachedVisionMod = mod;
-    return mod;
+    cachedPreferCdn = true;
+    return { mod, preferCdnAssets: true };
   } catch {
-    return null;
+    try {
+      const mod = await importWithTimeout<MediaPipeVisionModule>(local.bundleUrl, 12000);
+      cachedVisionMod = mod;
+      cachedPreferCdn = false;
+      return { mod, preferCdnAssets: false };
+    } catch {
+      return null;
+    }
   }
 }
+
+let cachedPreferCdn = false;
 
 function isIosOrWebView(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -80,28 +133,43 @@ export async function getVideoFaceLandmarker(): Promise<FaceLandmarkerInstance |
   if (videoLandmarkerPromise) return videoLandmarkerPromise;
   const preferCpu = isIosOrWebView();
   videoLandmarkerPromise = (async () => {
-    const mod = await loadVisionModule();
-    if (!mod) {
+    const loaded = await loadVisionModule();
+    if (!loaded) {
       videoLandmarkerPromise = null;
       return null;
     }
+    const { mod, preferCdnAssets } = loaded;
+    const local = getLocalMediaPipeUrls();
+    const assetSources = preferCdnAssets
+      ? [
+          { wasmUrl: CDN_WASM_ROOT, modelUrl: CDN_MODEL_URL },
+          { wasmUrl: local.wasmUrl, modelUrl: local.modelUrl },
+        ]
+      : [
+          { wasmUrl: local.wasmUrl, modelUrl: local.modelUrl },
+          { wasmUrl: CDN_WASM_ROOT, modelUrl: CDN_MODEL_URL },
+        ];
     const delegates: Array<'CPU' | 'GPU'> = preferCpu ? ['CPU', 'GPU'] : ['GPU', 'CPU'];
-    const wasmUrl = new URL('./assets/mediapipe/wasm', window.location.href).href;
-    const modelUrl = new URL('./assets/mediapipe/face_landmarker.task', window.location.href).href;
-    for (const delegate of delegates) {
-      try {
-        const vision = await mod.FilesetResolver.forVisionTasks(wasmUrl);
-        return await mod.FaceLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath: modelUrl,
-            delegate,
-          },
-          runningMode: 'VIDEO',
-          numFaces: 1,
-          outputFaceBlendshapes: false,
-        });
-      } catch {
-        // try next delegate
+
+    for (const src of assetSources) {
+      for (const delegate of delegates) {
+        try {
+          const vision = await mod.FilesetResolver.forVisionTasks(src.wasmUrl);
+          return await mod.FaceLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: src.modelUrl,
+              delegate,
+            },
+            runningMode: 'VIDEO',
+            numFaces: 1,
+            minFaceDetectionConfidence: 0.38,
+            minFacePresenceConfidence: 0.38,
+            minTrackingConfidence: 0.38,
+            outputFaceBlendshapes: false,
+          });
+        } catch {
+          // try next delegate / source
+        }
       }
     }
     videoLandmarkerPromise = null;
@@ -113,20 +181,38 @@ export async function getVideoFaceLandmarker(): Promise<FaceLandmarkerInstance |
 async function getImageFaceLandmarker(): Promise<FaceLandmarkerInstance | null> {
   if (imageLandmarkerPromise) return imageLandmarkerPromise;
   imageLandmarkerPromise = (async () => {
-    const mod = await loadVisionModule();
-    if (!mod) return null;
-    try {
-      const wasmUrl = new URL('./assets/mediapipe/wasm', window.location.href).href;
-      const modelUrl = new URL('./assets/mediapipe/face_landmarker.task', window.location.href).href;
-      const vision = await mod.FilesetResolver.forVisionTasks(wasmUrl);
-      return await mod.FaceLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: modelUrl },
-        runningMode: 'IMAGE',
-        numFaces: 1,
-      });
-    } catch {
+    const loaded = await loadVisionModule();
+    if (!loaded) {
+      imageLandmarkerPromise = null;
       return null;
     }
+    const { mod, preferCdnAssets } = loaded;
+    const local = getLocalMediaPipeUrls();
+    const sources = preferCdnAssets
+      ? [
+          { wasmUrl: CDN_WASM_ROOT, modelUrl: CDN_MODEL_URL },
+          { wasmUrl: local.wasmUrl, modelUrl: local.modelUrl },
+        ]
+      : [
+          { wasmUrl: local.wasmUrl, modelUrl: local.modelUrl },
+          { wasmUrl: CDN_WASM_ROOT, modelUrl: CDN_MODEL_URL },
+        ];
+    for (const src of sources) {
+      try {
+        const vision = await mod.FilesetResolver.forVisionTasks(src.wasmUrl);
+        return await mod.FaceLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: src.modelUrl },
+          runningMode: 'IMAGE',
+          numFaces: 1,
+          minFaceDetectionConfidence: 0.35,
+          minFacePresenceConfidence: 0.35,
+        });
+      } catch {
+        // try fallback source
+      }
+    }
+    imageLandmarkerPromise = null;
+    return null;
   })();
   return imageLandmarkerPromise;
 }
