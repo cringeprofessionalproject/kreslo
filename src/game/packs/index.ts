@@ -240,18 +240,35 @@ export function parseDirectPlayPackFromWindow(): PackId | null {
   if (typeof window === 'undefined') return null;
   try {
     const sp = new URLSearchParams(window.location.search);
-    const webPlay = sp.get('play') || sp.get('pack');
-    const resolvedWeb = resolvePackIdBySlugOrId(webPlay);
-    if (resolvedWeb) return resolvedWeb;
+    const queryDirect =
+      sp.get('play') || sp.get('pack') || sp.get('startapp') || sp.get('tgWebAppStartParam');
+    const resolvedQuery = resolvePackIdBySlugOrId(queryDirect);
+    if (resolvedQuery) return resolvedQuery;
 
-    const tgStart =
-      (
-        window as unknown as {
-          Telegram?: { WebApp?: { initDataUnsafe?: { start_param?: string } } };
-        }
-      ).Telegram?.WebApp?.initDataUnsafe?.start_param || sp.get('tgWebAppStartParam');
+    const tgStart = (
+      window as unknown as {
+        Telegram?: { WebApp?: { initDataUnsafe?: { start_param?: string } } };
+      }
+    ).Telegram?.WebApp?.initDataUnsafe?.start_param;
+    const resolvedTg = resolvePackIdBySlugOrId(tgStart);
+    if (resolvedTg) return resolvedTg;
 
-    return resolvePackIdBySlugOrId(tgStart);
+    // До инициализации telegram-web-app.js читаем start_param напрямую из #tgWebAppData
+    if (window.location.hash) {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const hashStart = hashParams.get('tgWebAppStartParam');
+      const resolvedHash = resolvePackIdBySlugOrId(hashStart);
+      if (resolvedHash) return resolvedHash;
+
+      const initDataRaw = hashParams.get('tgWebAppData');
+      if (initDataRaw) {
+        const innerParams = new URLSearchParams(initDataRaw);
+        const innerStart = resolvePackIdBySlugOrId(innerParams.get('start_param'));
+        if (innerStart) return innerStart;
+      }
+    }
+
+    return null;
   } catch {
     return null;
   }
